@@ -37,6 +37,16 @@ DEFAULT_STYLE = (
     "watercolor washes"
 )
 
+# Holds the watercolour look in dark scenes, where Nano Banana otherwise tends to
+# switch to opaque, full-bleed digital painting (seen on twilight/night posters).
+_MEDIUM = (
+    "\n\nMedium: it must stay a true transparent watercolour at every time of day. In "
+    "dusk, twilight or night scenes, build the darkness from layered translucent washes "
+    "of indigo, Payne's grey and violet, keep the pencil linework visible, let the paper "
+    "grain show through, and keep even the darkest tones soft rather than black. Never "
+    "switch to opaque gouache, oil, acrylic or a digital-painting look."
+)
+
 # Aspect ratios Gemini's image models accept (width:height).
 _SUPPORTED_RATIOS: list[tuple[int, int]] = [
     (1, 1),
@@ -222,16 +232,17 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
         "edges"
     )
     if ctx.labels:
-        # Full-bleed immersive scene (the painted poster shown on the Frame): the
-        # scenery runs off all four edges with no border — the early-poster look.
+        # The painted poster shown on the Frame: a full scene whose washes fade out into
+        # the bare paper at the edges. Demanding strict edge-to-edge (as before Nov 2026)
+        # made dark twilight/night scenes come out as opaque, full-bleed digital paintings.
         composition = (
-            "\n\nComposition: one immersive watercolour scene that fills the entire frame. "
-            "The landscape, foliage and sky must run right to and softly bleed off all four "
-            "edges, the washes feathering organically into the paper at the margins. Use NO "
-            "border, frame, panel, plate outline, vignette or clean rectangular margin — "
-            "nothing should box the scene in; the artwork goes edge to edge. "
-            f"{focus_scene} Fine, detailed linework with gentle "
-            f"watercolor washes; no harsh outlines, no photographic realism, {text_rule}"
+            "\n\nComposition: one immersive watercolour scene painted on textured, cream "
+            "cold-press watercolour paper. The landscape, foliage and sky fill the picture, "
+            "and towards the outer edges the washes fade out unevenly into the bare paper, "
+            "with soft, irregular, feathered edges, never a ruled border, frame, panel or "
+            f"plate outline. {focus_scene} Fine, detailed pencil linework with gentle, "
+            "transparent watercolor washes; no harsh outlines, no photographic realism, "
+            f"{text_rule}"
         )
     else:
         composition = (
@@ -239,7 +250,7 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
             f"background, {focus_plate}. Fine, detailed linework with gentle watercolor "
             f"washes; no harsh outlines, no photographic realism, {text_rule}"
         )
-    return f"Create a {aspect} {ctx.style}.\n\n{setting}{bird_block}{composition}"
+    return f"Create a {aspect} {ctx.style}.\n\n{setting}{bird_block}{composition}{_MEDIUM}"
 
 
 def build_daily_prompt(
