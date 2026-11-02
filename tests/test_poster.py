@@ -79,7 +79,8 @@ def test_build_prompt_no_birds_forbids_invented_wildlife() -> None:
 
 def test_build_prompt_keeps_watercolour_on_paper_in_dark_scenes() -> None:
     prompt = build_prompt(_ctx(labels=True), _ENV)
-    assert "fade out unevenly into the bare paper" in prompt
+    assert "thin, irregular, feathered sliver of bare paper" in prompt
+    assert "not a wide margin" in prompt
     assert "edge to edge" not in prompt
     assert "transparent watercolour at every time of day" in prompt
     assert "Never switch to opaque gouache" in prompt

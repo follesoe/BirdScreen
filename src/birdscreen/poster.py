@@ -232,17 +232,19 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
         "edges"
     )
     if ctx.labels:
-        # The painted poster shown on the Frame: a full scene whose washes fade out into
-        # the bare paper at the edges. Demanding strict edge-to-edge (as before Nov 2026)
-        # made dark twilight/night scenes come out as opaque, full-bleed digital paintings.
+        # The painted poster shown on the Frame: a scene filling nearly the whole sheet,
+        # its washes stopping in a thin feathered rim of bare paper. Strict edge-to-edge
+        # (before Nov 2026) made dark scenes opaque, full-bleed digital paintings; a loose
+        # "fade into the paper" gave ~7% margins, so the rim is pinned at ~2%.
         composition = (
             "\n\nComposition: one immersive watercolour scene painted on textured, cream "
-            "cold-press watercolour paper. The landscape, foliage and sky fill the picture, "
-            "and towards the outer edges the washes fade out unevenly into the bare paper, "
-            "with soft, irregular, feathered edges, never a ruled border, frame, panel or "
-            f"plate outline. {focus_scene} Fine, detailed pencil linework with gentle, "
-            "transparent watercolor washes; no harsh outlines, no photographic realism, "
-            f"{text_rule}"
+            "cold-press watercolour paper. The painting fills nearly the whole sheet: the "
+            "landscape, foliage and sky run out almost to every edge, and only at the very rim "
+            "do the washes stop unevenly, leaving a thin, irregular, feathered sliver of bare "
+            "paper (roughly 2% of the width), not a wide margin, mat or vignette, and never a "
+            f"ruled border, frame, panel or plate outline. {focus_scene} Fine, detailed pencil "
+            "linework with gentle, transparent watercolor washes; no harsh outlines, no "
+            f"photographic realism, {text_rule}"
         )
     else:
         composition = (
