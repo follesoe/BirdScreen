@@ -22,6 +22,7 @@ class FakeTv:
         self.rejects = False  # answers on the network but refuses the upload
         self.probes = 0
         self.probe_timeout: float | None = None
+        self.art_state_timeout: float | None = None
         self.uploads: list[str] = []
 
     def is_reachable(self, _ip: str, timeout: float = 5.0) -> bool:
@@ -29,7 +30,10 @@ class FakeTv:
         self.probe_timeout = timeout
         return self.awake
 
-    def art_state(self, _ip: str, _token_file: str) -> tuple[bool, bool | None]:
+    def art_state(
+        self, _ip: str, _token_file: str, *, timeout: float | None = None
+    ) -> tuple[bool, bool | None]:
+        self.art_state_timeout = timeout
         if not self.awake:
             raise TimeoutError("timed out")
         return True, self.art_mode
@@ -50,7 +54,8 @@ def tv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeTv:
     for name in ("morning.jpg", "evening.jpg"):
         (tmp_path / "posters" / name).write_text(name)
     (tmp_path / "config.yaml").write_text("secret")
-    app._tv_token_file(TV.ip).write_text("token")  # paired
+    # Like the 2017 Frame: no token file, but BirdScreen has hung posters on it before.
+    app._tv_art_file(TV.ip).write_text("MY_F0000")
 
     def prepare(src: Path, dst: Path) -> Path:
         # Keep the poster's name in the "frame-ready" file so uploads are identifiable.
@@ -202,13 +207,50 @@ def test_pausing_a_tv_drops_its_missed_poster(tv: FakeTv, monkeypatch: pytest.Mo
     assert tv.uploads == []
 
 
-def test_unpaired_tv_is_never_contacted_in_the_background(tv: FakeTv) -> None:
-    app._tv_token_file(TV.ip).unlink()
+def test_tokenless_frame_that_took_posters_before_is_retried(tv: FakeTv) -> None:
+    # Regression: the 2017 Frame has no token file, and its missed posters were dropped
+    # as "not paired" instead of being retried.
+    assert not app._tv_token_file(TV.ip).exists()
+    tv.awake = False
+    app._send_to_tvs("morning.jpg", automatic=True)
+
+    tv.awake = True
+    app._retry_pending_hangs()
+    assert tv.uploads == ["morning.jpg"]
+    assert tv.art_state_timeout == app._ART_STATE_TIMEOUT_S
+
+
+def test_paired_tv_without_earlier_posters_is_retried(tv: FakeTv) -> None:
+    app._tv_art_file(TV.ip).unlink()
+    app._tv_token_file(TV.ip).write_text("token")
+    app._tv_pending_file(TV.ip).write_text("morning.jpg")
+
+    app._retry_pending_hangs()
+    assert tv.uploads == ["morning.jpg"]
+
+
+def test_tv_never_hung_on_is_not_contacted_in_the_background(tv: FakeTv) -> None:
+    app._tv_art_file(TV.ip).unlink()
     app._tv_pending_file(TV.ip).write_text("morning.jpg")
 
     app._retry_pending_hangs()
     assert tv.probes == 0
     assert pending() is None
+
+
+def test_automatic_push_queues_instead_of_waiting_forever(
+    tv: FakeTv, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Regression: an upload stuck holding the lock blocked every later push.
+    monkeypatch.setattr(app, "_TV_LOCK_WAIT_S", 0.01)
+    with app._tv_lock:
+        result = app._send_to_tvs("evening.jpg", automatic=True)
+    assert not result.ok
+    assert tv.uploads == []
+    assert pending() == "evening.jpg"
+
+    app._retry_pending_hangs()  # the lock is free again
+    assert tv.uploads == ["evening.jpg"]
 
 
 def test_tv_that_refuses_upload_backs_off_then_gives_up(

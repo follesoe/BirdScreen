@@ -57,6 +57,10 @@ _ws_abnf.ABNF._is_valid_close_status = staticmethod(  # type: ignore[method-assi
 
 # Secure websocket port used by The Frame for the Art API.
 ART_WS_PORT = 8002
+# Longest an upload may wait on the TV for any single reply. Without a limit, a TV that
+# never confirms the upload ("image_added") blocks the caller forever. A normal upload
+# takes ~5 s; this also bounds how long an 'Allow' popup can be left unanswered.
+UPLOAD_TIMEOUT_S = 60.0
 # Friendly name shown on the TV's "allow connection" popup.
 CLIENT_NAME = "BirdScreen"
 # Where the TV auth token is cached after the popup is accepted.
@@ -132,15 +136,20 @@ def supports_art_mode(host: str) -> bool:
     return tv.art().supported()
 
 
-def art_state(host: str, token_file: str) -> tuple[bool, bool | None]:
+def art_state(
+    host: str, token_file: str, *, timeout: float | None = None
+) -> tuple[bool, bool | None]:
     """``(supports_art_mode, currently_in_art_mode)`` over the Art websocket.
 
     Authoritative (unlike REST ``FrameTVSupport``, which is unreliable on older
     Frames). Uses the cached token, so no popup once paired; the first call on an
     unpaired TV triggers the "Allow" popup. ``currently_in_art_mode`` is None if
-    the TV doesn't report it.
+    the TV doesn't report it. ``timeout`` caps each wait on the TV (None = no limit,
+    which leaves time to accept a pairing popup).
     """
-    tv = SamsungTVWS(host=host, port=ART_WS_PORT, token_file=token_file, name=CLIENT_NAME)
+    tv = SamsungTVWS(
+        host=host, port=ART_WS_PORT, token_file=token_file, name=CLIENT_NAME, timeout=timeout
+    )
     art: Any = tv.art()
     supported = bool(art.supported())
     current: bool | None = None
@@ -278,17 +287,19 @@ def upload_image(
     matte: str = "none",
     show: bool = True,
     art_mode: bool = True,
+    timeout: float | None = UPLOAD_TIMEOUT_S,
 ) -> str:
     """Upload an image to The Frame and (optionally) display it.
 
     Returns the ``content_id`` assigned by the TV. Connecting may trigger the
     TV's "Allow" popup if the device is not already paired (token cached).
+    ``timeout`` caps each wait on the TV, so a stuck upload fails instead of hanging.
     """
     data = Path(image_path).read_bytes()
 
     def _connect() -> Any:
         return SamsungTVWS(
-            host=host, port=ART_WS_PORT, token_file=token_file, name=CLIENT_NAME
+            host=host, port=ART_WS_PORT, token_file=token_file, name=CLIENT_NAME, timeout=timeout
         ).art()
 
     art = _connect()
@@ -321,6 +332,7 @@ def replace_art(
     previous_id: str | None = None,
     file_type: str = "jpg",
     matte: str = "none",
+    timeout: float | None = UPLOAD_TIMEOUT_S,
 ) -> str:
     """Upload + display ``image_path``, then delete BirdScreen's previously-hung poster.
 
@@ -336,11 +348,16 @@ def replace_art(
         matte=matte,
         show=True,
         art_mode=True,
+        timeout=timeout,
     )
     if previous_id and previous_id != new_id:
         with contextlib.suppress(Exception):
             art: Any = SamsungTVWS(
-                host=host, port=ART_WS_PORT, token_file=token_file, name=CLIENT_NAME
+                host=host,
+                port=ART_WS_PORT,
+                token_file=token_file,
+                name=CLIENT_NAME,
+                timeout=timeout,
             ).art()
             art.delete(previous_id)
     return new_id

@@ -51,6 +51,10 @@ _SCHEDULER_INTERVAL_S = 120  # how often the auto-generation loop re-checks the 
 _TV_PROBE_TIMEOUT_S = 5.0
 _TV_ASLEEP = "no answer, the TV is off or asleep"
 _tv_lock = threading.Lock()  # one push to the TVs at a time (generation, retry, manual)
+# How long an automatic push waits for another upload to finish before queueing its
+# poster for the retry instead. Uploads time out (UPLOAD_TIMEOUT_S), so this is ample.
+_TV_LOCK_WAIT_S = 180.0
+_ART_STATE_TIMEOUT_S = 30.0  # the retry's "is it in Art Mode?" query
 # A TV that answers but still rejects a retried poster (e.g. an 'Allow' popup is waiting)
 # is tried again after this long, and given up on after a few failures.
 _RETRY_BACKOFF_S = 600
@@ -331,6 +335,15 @@ def _tv_paired(ip: str) -> bool:
     """True once the TV's 'Allow' popup has been accepted (a token is cached)."""
     token = _tv_token_file(ip)
     return token.exists() and token.stat().st_size > 0
+
+
+def _tv_accepts_uploads(ip: str) -> bool:
+    """True if BirdScreen has hung a poster on this TV before, or holds a token for it.
+
+    Older Frames (e.g. the 2017 UE55LS003) need no token at all, so the token file alone
+    can't tell whether a background retry would be welcome or pop an 'Allow' dialog.
+    """
+    return _tv_paired(ip) or _tv_art_file(ip).exists()
 
 
 # Durable copy of the passive Gemini error so it survives a process restart. Without it,
@@ -843,9 +856,18 @@ def _send_to_tvs(name: str, *, automatic: bool = False) -> SendResult:
         msg = "No TVs are enabled for updates." if automatic else "No Frame TVs are configured yet."
         return SendResult(ok=False, message=msg)
 
-    # The automatic push waits its turn; a manual click shouldn't hang the request
-    # behind a slow upload that's already running.
-    if not _tv_lock.acquire(blocking=automatic):
+    # The automatic push waits a while for another upload to finish; a manual click gets
+    # an answer at once instead of hanging the request behind it.
+    if automatic:
+        got_lock = _tv_lock.acquire(timeout=_TV_LOCK_WAIT_S)
+    else:
+        got_lock = _tv_lock.acquire(blocking=False)
+    if not got_lock and automatic:
+        for tv in tvs:
+            _tv_pending_file(tv.ip).write_text(name, encoding="utf-8")
+        logger.warning("Another TV upload is still running; queued %s for retry", name)
+        return SendResult(ok=False, message="Another TV upload is still running. Will retry.")
+    if not got_lock:
         return SendResult(
             ok=False, message="A poster is being hung on the TV right now. Try again in a minute."
         )
@@ -930,7 +952,9 @@ def _retry_hang(tv: TvConfig, poster: Path) -> None:
         if _pending_poster(tv) != poster:
             return  # superseded while we were checking
         try:
-            _supported, in_art_mode = art_state(tv.ip, str(_tv_token_file(tv.ip)))
+            _supported, in_art_mode = art_state(
+                tv.ip, str(_tv_token_file(tv.ip)), timeout=_ART_STATE_TIMEOUT_S
+            )
         except Exception as exc:
             _retry_failed(tv, poster, str(exc))
             return
@@ -960,8 +984,9 @@ def _retry_pending_hangs() -> None:
             _drop_pending(tv, "the poster is gone")
         elif not tv.enabled:
             _drop_pending(tv, "updates are paused")  # the next poster after resuming wins
-        elif not _tv_paired(tv.ip):
-            _drop_pending(tv, "not paired")  # never pop the 'Allow' dialog in the background
+        elif not _tv_accepts_uploads(tv.ip):
+            # Never connected: a background try could pop the 'Allow' dialog unasked.
+            _drop_pending(tv, "BirdScreen has never hung a poster on it")
         else:
             _retry_hang(tv, poster)
 
