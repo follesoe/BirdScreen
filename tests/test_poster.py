@@ -84,3 +84,40 @@ def test_build_prompt_keeps_watercolour_on_paper_in_dark_scenes() -> None:
     assert "edge to edge" not in prompt
     assert "transparent watercolour at every time of day" in prompt
     assert "Never switch to opaque gouache" in prompt
+
+
+def test_build_prompt_sets_scene_in_quiet_semi_rural_neighbourhood() -> None:
+    prompt = build_prompt(_ctx(labels=True), _ENV)
+    assert "semi-rural neighbourhood on the edge of Trondheim, Norway" in prompt
+    assert "never a dense town" in prompt
+    # The birdless scene may include the houses but still no wildlife.
+    empty = build_prompt(_ctx(labels=True, birds=[]), _ENV)
+    assert "the few houses and gardens" in empty
+
+
+_DECEMBER_ENV = _ENV.model_copy(
+    update={"season": "early winter", "festive": "a paper advent star in a window"}
+)
+
+
+def test_build_prompt_adds_understated_christmas_when_festive() -> None:
+    prompt = build_prompt(_ctx(labels=True), _DECEMBER_ENV)
+    assert "a paper advent star in a window" in prompt
+    assert "understated touch of Christmas" in prompt
+    assert "not a Christmas card" in prompt
+    assert "Do not add snow because it is Christmas" in prompt
+    assert "featured birds may perch" in prompt
+    # Christmas details come before the birds, so the birds stay the last word.
+    assert prompt.index("Christmas:") < prompt.index("Feature the following birds")
+
+
+def test_build_prompt_christmas_without_birds_invites_none() -> None:
+    prompt = build_prompt(_ctx(labels=True, birds=[]), _DECEMBER_ENV)
+    assert "a paper advent star in a window" in prompt
+    assert "featured birds may perch" not in prompt
+    assert "NO birds" in prompt
+
+
+def test_build_prompt_has_no_christmas_outside_december() -> None:
+    prompt = build_prompt(_ctx(labels=True), _ENV)
+    assert "Christmas" not in prompt

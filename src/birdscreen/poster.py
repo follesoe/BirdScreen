@@ -147,7 +147,8 @@ def _birdless_block() -> tuple[str, str]:
     """
     block = (
         "\n\nNo birds have been observed — this is a quiet, empty scene. Paint ONLY the "
-        "natural scenery (landscape, foliage, water and sky). Depict absolutely NO birds, "
+        "scenery (landscape, the few houses and gardens, foliage, water and sky). Depict "
+        "absolutely NO birds, "
         "and no other animals of any kind, anywhere in the image — none perched, none in "
         "flight, none in the distance, none half-hidden. Do NOT invent, add or imply any "
         "wildlife, however common it might be here. It is simply a calm, still habitat with "
@@ -164,7 +165,7 @@ def _bird_blocks(ctx: PosterContext, bird_lines: str) -> tuple[str, str]:
         bird_block = (
             "\n\nFeature the following birds, each accurately and recognisably rendered to "
             "scale and arranged naturally within a single cohesive scene (perched on "
-            "branches, resting on shoreline rocks, wading, or in flight as best suits each "
+            "branches or a garden fence, resting on rocks, wading, or in flight as best suits each "
             "species). Label each bird with a small serif caption placed directly beside or "
             "just below that bird, right next to it in the scene — do NOT gather the names "
             "into a list, key, legend or caption strip along the bottom or edge. Each "
@@ -179,16 +180,44 @@ def _bird_blocks(ctx: PosterContext, bird_lines: str) -> tuple[str, str]:
     bird_block = (
         "\n\nFeature the following birds, each accurately and recognisably rendered to "
         "scale and arranged naturally within a single cohesive scene (perched on "
-        "branches, resting on shoreline rocks, wading, or in flight as best suits each "
+        "branches or a garden fence, resting on rocks, wading, or in flight as best suits each "
         f"species):\n{bird_lines}\n\n"
         "IMPORTANT: render absolutely NO text of any kind — no title, no captions, no "
         "species names, no labels, no letters or numbers anywhere in the image. Paint "
-        "only the birds and the natural scenery. Compose it as a centred natural-history "
+        "only the birds and the scenery. Compose it as a centred natural-history "
         "illustration with comfortable empty margin around all four edges, keeping the "
         "birds and key scenery well inside the frame (the species labels are added "
         "separately afterwards, around the artwork)."
     )
     return bird_block, "absolutely no text, letters or numbers of any kind."
+
+
+def _festive_block(ctx: PosterContext, env: SeasonInfo) -> str:
+    """A light, place-specific touch of Christmas (December only, via ``env.festive``).
+
+    Kept deliberately small and secondary: left unchecked the image model drifts
+    into Christmas-card kitsch (Santa, baubles, glitter, fake snow).
+    """
+    if not env.festive:
+        return ""
+    focus = "the birds and nature" if ctx.birds else "the nature"
+    perch = (
+        " If one of these is put out for the birds, one of the featured birds may perch or "
+        "feed on it, where that suits the species."
+        if ctx.birds
+        else ""
+    )
+    return (
+        "\n\nChristmas: it is December, so add a light, understated touch of Christmas as it "
+        f"is really kept around homes here — {env.festive}. Show just two or three of these "
+        "small details, woven naturally into the gardens and houses and clearly secondary "
+        f"to {focus}.{perch} Paint their lights as a soft, warm glow in gentle watercolour "
+        "blooms, never bright digital flares or sparkles. Keep it quiet, authentic and "
+        "homely, not a Christmas card: no Santa, elves or sleighs, no gift boxes, baubles or "
+        "tinsel hung in the wild, no glitter or starbursts, no snowmen and no festive "
+        "lettering. Do not add snow because it is Christmas; show snow only if the weather "
+        "and season above call for it."
+    )
 
 
 def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
@@ -203,7 +232,11 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
     season = (env.season[:1].lower() + env.season[1:]) if env.season else env.season
 
     setting = (
-        f"Setting: the natural scenery around {place} — {env.scenery}. It is {season} "
+        f"Setting: a calm, semi-rural neighbourhood on the edge of {place} — {env.scenery}. "
+        "A few homes sit back in the middle distance, small and partly screened by trees, "
+        "with plenty of garden, meadow and woodland around them: quiet countryside with "
+        "scattered houses, never a dense town or street scene, and no people or cars in "
+        f"view. It is {season} "
         f"({date_str}), and the local time is {time_str}. The time of day sets the sun's "
         f"height and the overall brightness: {env.light}. Render the vegetation accordingly "
         f"— {env.foliage}. The weather right now is {weather_phrase}. "
@@ -219,6 +252,7 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
         "fits). Never pair a sunny or golden-sunset sky with rain or heavy cloud. Keep the "
         "foliage, scenery and sky botanically and seasonally accurate for this place and time."
     )
+    festive = _festive_block(ctx, env)
     bird_block, text_rule = _bird_blocks(ctx, bird_lines)
     focus_scene = (
         "The birds are the clear focus among the natural foliage."
@@ -252,7 +286,7 @@ def build_prompt(ctx: PosterContext, env: SeasonInfo) -> str:
             f"background, {focus_plate}. Fine, detailed linework with gentle watercolor "
             f"washes; no harsh outlines, no photographic realism, {text_rule}"
         )
-    return f"Create a {aspect} {ctx.style}.\n\n{setting}{bird_block}{composition}{_MEDIUM}"
+    return f"Create a {aspect} {ctx.style}.\n\n{setting}{festive}{bird_block}{composition}{_MEDIUM}"
 
 
 def build_daily_prompt(
