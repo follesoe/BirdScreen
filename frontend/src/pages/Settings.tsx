@@ -17,7 +17,7 @@ import storageIcon from '@/assets/icons/storage.png'
 import weatherIcon from '@/assets/icons/weather.png'
 
 // Image models Google currently serves; keep in sync with ImageModel in config.py.
-const MODELS = ['gemini-nano-banana-2.1', 'gemini-3-pro-image']
+const MODELS = ['gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3-pro-image']
 const SIZES = ['1K', '2K', '4K']
 
 function BirdnetStatusLine({ status }: { status: BirdnetStatus | 'loading' }) {

@@ -18,9 +18,10 @@ from pydantic import BaseModel, Field
 CONFIG_PATH = Path(os.environ.get("BIRDSCREEN_CONFIG", "config.yaml"))
 
 # Image models selectable in Settings — only ones Google currently serves (GA, not
-# deprecated), so a retired or mistyped model can't be saved. Nano Banana 2.1 is the
-# default; Pro is the premium option. Keep in sync with MODELS in Settings.tsx.
-ImageModel = Literal["gemini-nano-banana-2.1", "gemini-3-pro-image"]
+# deprecated), so a retired or mistyped model can't be saved. Nano Banana 3 is the
+# default (richer watercolour than 2.1 at the same price); 2.1 stays as a fallback and
+# Pro is the premium option. Keep in sync with MODELS in Settings.tsx.
+ImageModel = Literal["gemini-nano-banana-3", "gemini-nano-banana-2.1", "gemini-3-pro-image"]
 
 
 class ActiveWindow(BaseModel):
@@ -52,7 +53,7 @@ class ScheduleConfig(BaseModel):
 class SettingsConfig(BaseModel):
     """General settings — rendering, the BirdNET-Go source, and weather. Grows over time."""
 
-    model: ImageModel = "gemini-nano-banana-2.1"
+    model: ImageModel = "gemini-nano-banana-3"
     image_size: str = "2K"
     upscale: bool = True
     birdnet_url: str = "http://localhost:8080"
@@ -78,6 +79,7 @@ class ModelCost(BaseModel):
 def default_pricing() -> dict[str, ModelCost]:
     """Paid-tier prices from https://ai.google.dev/gemini-api/docs/pricing."""
     return {
+        "gemini-nano-banana-3": ModelCost(input=1.50, output=30.00, output_text=7.50),
         "gemini-nano-banana-2.1": ModelCost(input=1.50, output=30.00, output_text=7.50),
         "gemini-3-pro-image": ModelCost(input=2.00, output=120.00, output_text=12.00),
         # Introductory price through 2026-12-31; $1.50 / $7.50 from 2027-01-01.

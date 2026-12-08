@@ -1,10 +1,11 @@
 """Google Gemini image generation for BirdScreen.
 
 Generates the daily bird poster from a text prompt using Gemini's native image
-models ("Nano Banana"). The default is ``gemini-nano-banana-2.1`` (Nano Banana 2.1),
+models ("Nano Banana"). The default is ``gemini-nano-banana-3`` (Nano Banana 3),
 which renders text accurately — important for posters with species labels
 (Norwegian + Latin names) — at about a third of the cost of ``gemini-3-pro-image``
-(Nano Banana Pro), the premium alternative.
+(Nano Banana Pro), the premium alternative. ``gemini-nano-banana-2.1`` costs the same
+as 3 and remains available.
 
 Setup:
   1. Create an API key at https://aistudio.google.com/apikey
@@ -39,7 +40,7 @@ load_dotenv(find_dotenv(usecwd=True))
 
 # Nano Banana 2.1 — correct labels and natural scale at ~$0.07 per 2K poster. Override
 # with the BIRDSCREEN_IMAGE_MODEL env var or the --model flag.
-DEFAULT_IMAGE_MODEL = os.environ.get("BIRDSCREEN_IMAGE_MODEL", "gemini-nano-banana-2.1")
+DEFAULT_IMAGE_MODEL = os.environ.get("BIRDSCREEN_IMAGE_MODEL", "gemini-nano-banana-3")
 # The Frame is a 4K 16:9 panel; 2K is a good cost/quality default for iteration.
 DEFAULT_ASPECT_RATIO = "16:9"
 DEFAULT_IMAGE_SIZE = "2K"
